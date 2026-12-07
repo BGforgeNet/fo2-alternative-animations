@@ -2,25 +2,33 @@
 
 set -xeu -o pipefail
 
-extra_dir="$(realpath extra)"
-bin_dir="$extra_dir/bin"
-sets_dir="$(realpath sets)"
+EXTRA_DIR="$(realpath extra)"
+BIN_DIR="$EXTRA_DIR/bin"
+SETS_DIR="$(realpath sets)"
 
-DAT3_VERSION="v0.11.1"
-dat3_url="https://github.com/BGforgeNet/dat3/releases/download/${DAT3_VERSION}/dat3"
-dat3="$bin_dir/dat3"
+DAT3_VERSION="v0.11.5"
+DAT3_URL="https://github.com/BGforgeNet/dat3/releases/download/${DAT3_VERSION}/dat3"
+# Versioned names, so a version bump never runs a stale download.
+DAT3="$BIN_DIR/dat3-$DAT3_VERSION"
 # zlib level for every .dat: 6 packs in under half the time of 9, for archives about 1% larger.
-dat3_level=6
+DAT3_LEVEL=6
 
-# Download dat3 tool if it doesn't exist
-if [[ ! -f "$dat3" ]]; then
-  mkdir -p "$bin_dir"
-  wget -q "$dat3_url" -O "$dat3"
-  chmod +x "$dat3"
-fi
+# Download once, through a temporary name, so an interrupted download is never taken for a complete one.
+function fetch() {
+    local url="$1"
+    local path="$2"
+    if [[ ! -f "$path" ]]; then
+        mkdir -p "$(dirname "$path")"
+        wget -nv -O "$path.part" "$url"
+        mv "$path.part" "$path"
+    fi
+}
+
+fetch "$DAT3_URL" "$DAT3"
+chmod +x "$DAT3"
 
 # Release asset names are the set names; other mods fetch them by name.
-for set_dir in "$sets_dir"/*/; do
-  set_name="$(basename "$set_dir")"
-  "$dat3" a -c "$dat3_level" -C "$set_dir" "$sets_dir/$set_name.dat" '*'
+for set_dir in "$SETS_DIR"/*/; do
+    set_name="$(basename "$set_dir")"
+    "$DAT3" a -c "$DAT3_LEVEL" -C "$set_dir" "$SETS_DIR/$set_name.dat" '*'
 done
